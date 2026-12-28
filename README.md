@@ -76,12 +76,12 @@ const kkhay = new KkhayClient({
 Accept stablecoins, native coins, or let the customer choose their preferred token and chain:
 
 ```typescript
-// Example A: USDT on BNB Smart Chain (BSC)
+// Example A: USDC on Base (Default)
 const { invoice } = await kkhay.createInvoice({
   amount: 49.99,
   currency: "USD",
-  payNetwork: "bsc",       // "bsc" | "polygon" | "base" | "arbitrum" | "ethereum" | "solana" | "bitcoin" | "ton"
-  payToken: "USDT",        // "USDT" | "USDC" | "BTC" | "ETH" | "SOL" | "TON"
+  payNetwork: "base",      // "base" | "bsc" | "polygon" | "arbitrum" | "ethereum" | "solana" | "bitcoin" | "ton"
+  payToken: "USDC",        // "USDC" | "USDT" | "ETH" | "BNB" | "BTC" | "SOL" | "TON" (non-EVM: native coin only)
   orderId: "ORDER-9842",   // Your internal order ID
   title: "Annual Pro Plan",
   customerName: "Alice Smith",
@@ -217,18 +217,20 @@ console.log(`Found ${response.totalCount} paid invoices.`)
 
 | Network Family | Popular Chains | Supported Tokens |
 | :--- | :--- | :--- |
-| **EVM (180+ Chains)** | Ethereum, BNB Smart Chain, Polygon, Arbitrum, Base, Optimism, Avalanche | USDT, USDC, ETH, BNB, POL, AVAX, DAI, and all ERC-20s |
-| **UTXO** | Bitcoin, Dogecoin, Litecoin, Bitcoin Cash | BTC, DOGE, LTC, BCH |
-| **Solana** | Solana Mainnet | SOL, USDT, USDC |
-| **TON** | The Open Network | TON, USDT |
-| **Tron (TVM)** | Tron Mainnet | TRX, USDT |
-| **XRPL** | XRP Ledger | XRP |
+| **EVM (185+ Chains)** | Base (default), Ethereum, BNB Smart Chain, Polygon, Arbitrum, Optimism, Avalanche | USDC, USDT, ETH, BNB, POL, AVAX, DAI, and ERC-20/BEP-20 tokens |
+| **UTXO** | Bitcoin, Dogecoin, Litecoin, Bitcoin Cash | BTC, DOGE, LTC, BCH (native only) |
+| **Solana** | Solana Mainnet | SOL (native only) |
+| **TON** | The Open Network | TON (native only) |
+| **Tron (TVM)** | Tron Mainnet | TRX (native only) |
+| **XRPL** | XRP Ledger | XRP (native only) |
+
+> **Health Check:** Call `await kkhay.checkHealth()` to ping `GET /health`.
 
 ---
 
 ## 🛡️ Error Handling
 
-The SDK throws structured `KkhayApiError` instances containing HTTP status codes and API error messages:
+The SDK throws structured `KkhayApiError` instances containing HTTP status codes, API error messages, and `retryAfter` (in seconds) on HTTP `429` rate limits:
 
 ```typescript
 import { KkhayClient, KkhayApiError } from "kkhay"
@@ -240,6 +242,7 @@ try {
 } catch (err) {
   if (err instanceof KkhayApiError) {
     console.error(`API Error ${err.status}: ${err.message}`)
+    if (err.retryAfter) console.error(`Retry after ${err.retryAfter}s`)
     console.error(`Details:`, err.details)
   }
 }

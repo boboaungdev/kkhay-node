@@ -150,12 +150,12 @@ export interface CreateInvoiceRequest {
   type?: GatewayInvoiceType
 
   /**
-   * Blockchain network for payment (e.g. "bsc", "solana", "bitcoin", "ton").
+   * Blockchain network for payment (default: "base"; non-EVM chains accept native coins only).
    */
   payNetwork?: NetworkId
 
   /**
-   * Token symbol accepted (e.g. "USDT", "USDC", "BTC", "ETH", "SOL", "TON").
+   * Token symbol accepted (default: "USDC"; non-EVM chains accept native coins only).
    */
   payToken?: TokenSymbol
 
@@ -356,6 +356,16 @@ export interface ListInvoicesResponse {
   totalPages: number
   currentPage: number
   limit: number
+}
+
+/**
+ * Health check response returned by GET /health.
+ */
+export interface HealthResponse {
+  ok?: boolean
+  status: string
+  service?: string
+  timestamp?: string
 }
 
 // ==========================================

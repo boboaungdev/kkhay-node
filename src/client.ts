@@ -5,6 +5,7 @@ import type {
   GetInvoiceResponse,
   ListInvoicesQuery,
   ListInvoicesResponse,
+  HealthResponse,
 } from "./types"
 
 /**
@@ -14,13 +15,21 @@ export class KkhayApiError extends Error {
   public readonly status: number
   public readonly code?: string
   public readonly details?: unknown
+  public readonly retryAfter?: number
 
-  constructor(status: number, message: string, code?: string, details?: unknown) {
+  constructor(
+    status: number,
+    message: string,
+    code?: string,
+    details?: unknown,
+    retryAfter?: number
+  ) {
     super(`KkhayApiError [HTTP ${status}]: ${message}`)
     this.name = "KkhayApiError"
     this.status = status
     this.code = code
     this.details = details
+    this.retryAfter = retryAfter
     Object.setPrototypeOf(this, KkhayApiError.prototype)
   }
 }
@@ -42,8 +51,8 @@ export class KkhayApiError extends Error {
  * const { invoice } = await kkhay.createInvoice({
  *   amount: 49.99,
  *   currency: "USD",
- *   payNetwork: "bsc",
- *   payToken: "USDT",
+ *   payNetwork: "base",
+ *   payToken: "USDC",
  *   orderId: "ORDER-101",
  *   title: "Pro Subscription",
  *   redirectUrl: "https://myshop.com/success",
@@ -86,6 +95,7 @@ export class KkhayClient {
     const headers: Record<string, string> = {
       Accept: "application/json",
       "x-api-key": this.apiKey,
+      "User-Agent": "kkhay-node/1.0.5",
       ...(options.headers as Record<string, string>),
     }
 
@@ -112,6 +122,15 @@ export class KkhayClient {
         let errorMessage = `Request failed with status ${response.status}`
         let errorCode: string | undefined
         let errorDetails: unknown
+        let retryAfter: number | undefined
+
+        if (response.status === 429) {
+          const headerVal = response.headers?.get?.("retry-after")
+          const parsedHeader = headerVal ? Number(headerVal) : NaN
+          if (Number.isFinite(parsedHeader) && parsedHeader > 0) {
+            retryAfter = parsedHeader
+          }
+        }
 
         if (isJson) {
           const errorBody = await response.json().catch(() => null)
@@ -119,13 +138,16 @@ export class KkhayClient {
             errorMessage = errorBody.message || errorBody.error || errorMessage
             errorCode = errorBody.code
             errorDetails = errorBody.details
+            if (retryAfter === undefined && typeof errorBody.retryAfter === "number" && errorBody.retryAfter > 0) {
+              retryAfter = errorBody.retryAfter
+            }
           }
         } else {
           const text = await response.text().catch(() => "")
           if (text) errorMessage = text
         }
 
-        throw new KkhayApiError(response.status, errorMessage, errorCode, errorDetails)
+        throw new KkhayApiError(response.status, errorMessage, errorCode, errorDetails, retryAfter)
       }
 
       if (!isJson) {
@@ -204,5 +226,12 @@ export class KkhayClient {
     return this.request<ListInvoicesResponse>(`/v1/gateway/invoices${queryStr}`, {
       method: "GET",
     })
+  }
+
+  /**
+   * Check connectivity and health of the K Khay Gateway API.
+   */
+  async checkHealth(): Promise<HealthResponse> {
+    return this.request<HealthResponse>("/health", { method: "GET" })
   }
 }

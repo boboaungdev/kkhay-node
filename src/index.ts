@@ -24,5 +24,6 @@ export type {
   GetInvoiceResponse,
   ListInvoicesQuery,
   ListInvoicesResponse,
+  HealthResponse,
   KkhayWebhookEvent,
 } from "./types"

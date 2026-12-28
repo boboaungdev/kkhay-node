@@ -81,8 +81,8 @@ test("KkhayClient creates invoice via /v1/gateway/invoices", async () => {
     const res = await client.createInvoice({
       amount: 50,
       currency: "USD",
-      payNetwork: "bsc",
-      payToken: "USDT",
+      payNetwork: "base",
+      payToken: "USDC",
     })
 
     assert.equal(res.ok, true)
@@ -90,6 +90,7 @@ test("KkhayClient creates invoice via /v1/gateway/invoices", async () => {
     assert.equal(interceptedUrl, "https://api.kkhay.com/v1/gateway/invoices")
     assert.equal(interceptedMethod, "POST")
     assert.equal(interceptedHeaders["x-api-key"], "kkhay_live_secret123")
+    assert.equal(interceptedHeaders["User-Agent"], "kkhay-node/1.0.5")
     assert.match(interceptedBody, /"amount":50/)
   } finally {
     globalThis.fetch = originalFetch
@@ -185,8 +186,13 @@ test("Webhook HMAC-SHA256 signature verification", () => {
   // Invalid secret
   assert.equal(verifyWebhookSignature(payload, signature, "wrong_secret"), false)
 
-  // Missing or null signature
+  // Missing, empty, or whitespace-only signature/secret
   assert.equal(verifyWebhookSignature(payload, null, secret), false)
+  assert.equal(verifyWebhookSignature(payload, signature, "   "), false)
+  assert.equal(verifyWebhookSignature(payload, "   ", secret), false)
+
+  // Uppercase valid hex signature
+  assert.equal(verifyWebhookSignature(payload, signature.toUpperCase(), secret), true)
 })
 
 test("parseWebhookEvent validation", () => {
@@ -216,4 +222,53 @@ test("KkhayApiError formats correctly", () => {
   assert.equal(err.status, 400)
   assert.equal(err.code, "INVOICE_EXPIRED")
   assert.match(err.message, /Invoice expired/)
+})
+
+test("KkhayClient checkHealth calls /health", async () => {
+  const originalFetch = globalThis.fetch
+  let interceptedUrl = ""
+
+  globalThis.fetch = async (url) => {
+    interceptedUrl = String(url)
+    return new Response(
+      JSON.stringify({ ok: true, status: "ok", service: "kkhay-gateway" }),
+      { status: 200, headers: { "content-type": "application/json" } }
+    )
+  }
+
+  try {
+    const client = new KkhayClient({ apiKey: "kkhay_live_secret123" })
+    const res = await client.checkHealth()
+    assert.equal(interceptedUrl, "https://api.kkhay.com/health")
+    assert.equal(res.ok, true)
+    assert.equal(res.status, "ok")
+  } finally {
+    globalThis.fetch = originalFetch
+  }
+})
+
+test("KkhayClient parses retryAfter on HTTP 429", async () => {
+  const originalFetch = globalThis.fetch
+
+  globalThis.fetch = async () => {
+    return new Response(
+      JSON.stringify({ error: "Too Many Requests", message: "Rate limit exceeded", retryAfter: 30 }),
+      { status: 429, headers: { "content-type": "application/json", "retry-after": "30" } }
+    )
+  }
+
+  try {
+    const client = new KkhayClient({ apiKey: "kkhay_live_secret123" })
+    await assert.rejects(
+      async () => client.getInvoice("inv_rate"),
+      (err) => {
+        assert.ok(err instanceof KkhayApiError)
+        assert.equal(err.status, 429)
+        assert.equal(err.retryAfter, 30)
+        return true
+      }
+    )
+  } finally {
+    globalThis.fetch = originalFetch
+  }
 })

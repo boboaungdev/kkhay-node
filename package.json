@@ -1,6 +1,6 @@
 {
   "name": "kkhay",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "type": "module",
   "description": "Official Node.js & TypeScript SDK for K Khay Non-Custodial Crypto Payment Gateway (190+ Networks, 500+ Currencies).",
   "main": "./dist/index.cjs",

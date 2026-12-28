@@ -25,14 +25,16 @@ export function verifyWebhookSignature(
   signature: string | null | undefined,
   webhookSecret: string
 ): boolean {
-  if (!signature || !webhookSecret) return false
+  const cleanSig = typeof signature === "string" ? signature.trim().toLowerCase() : ""
+  const cleanSecret = typeof webhookSecret === "string" ? webhookSecret.trim() : ""
+  if (!cleanSig || !cleanSecret) return false
 
   const rawBody = typeof payload === "string" ? payload : JSON.stringify(payload)
 
   try {
-    const computed = createHmac("sha256", webhookSecret).update(rawBody).digest("hex")
+    const computed = createHmac("sha256", cleanSecret).update(rawBody).digest("hex").toLowerCase()
     const computedBuffer = Buffer.from(computed, "utf8")
-    const signatureBuffer = Buffer.from(signature.trim(), "utf8")
+    const signatureBuffer = Buffer.from(cleanSig, "utf8")
 
     if (computedBuffer.length !== signatureBuffer.length) {
       return false
